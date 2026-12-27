@@ -1,0 +1,8 @@
+auldlangsyne_burns_rg.mp3: "Auld Lang Syne" (Robert Burns), sung by Ruth Golding
+for LibriVox, February 2009. Public domain.
+https://archive.org/details/auld_lang_syne_0902_librivox (version 10)
+align.json: where each note of the melody begins in it (measured).
+happy2027-alba.wav: Piper text-to-speech, voice "Alba" (en_GB-alba-medium), from a
+University of Edinburgh speech dataset (CC BY 4.0).
+../orchestra.npz: VSCO 2 Community Edition, Versilian Studios (CC0 1.0), by
+tools/getorchestra.py.

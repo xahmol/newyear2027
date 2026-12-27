@@ -1,0 +1,16 @@
+// made by tools/mkassets.py
+#define BAND 222
+#define BAND_H 32
+#define SIDE 4119808UL
+#define RATE 195
+#define PCM_SIZE 9442360UL
+#define PICTURE 8436564UL
+#define STRIP 8485716UL
+#define PICTURE48 8860372UL
+#define STRIP48 8909524UL
+#define STRIP_COLS 11708
+#define STRIP48_COLS 16651
+#define BANGS 5
+static const char base_pal[48] = {6,8,38,38,30,88,8,6,18,74,52,70,255,196,84,255,255,255,178,236,145,132,197,204,134,122,222,192,129,120,147,81,182,6,8,38,6,8,38,6,8,38,6,8,38,150,112,96};
+static const unsigned long bang_at[BANGS] = {8239616UL,8278181UL,8313779UL,8356134UL,8392542UL};
+static const unsigned long bang_len[BANGS] = {38565UL,35598UL,42355UL,36408UL,44022UL};

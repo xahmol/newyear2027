@@ -1,0 +1,1 @@
+fw_*.ogg: from "25 CC0 bang sfx" by rubberduck, CC0 1.0, https://opengameart.org/node/92774
