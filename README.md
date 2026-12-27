@@ -25,10 +25,10 @@ Ultimate 64's turbo.
 1. Copy `newyear2027.prg`, `newyear.pcm` and `newyear2027.cfg` to one folder:
    `/SD/idi8b/newyear2027`, `/USB0/idi8b/newyear2027` or
    `/USB1/idi8b/newyear2027`.
-2. In the Ultimate's file browser, load `newyear2027.cfg`. It changes the
-   settings above and the sampler's place in the audio mixer until the next
-   power-on, unless you save them.
-3. Run `newyear2027.prg`. Loading takes a few seconds. Any key ends the card.
+2. Run `newyear2027.prg` from the Ultimate's file browser. The Ultimate loads
+   `newyear2027.cfg` with it by itself: it makes the settings above and puts the
+   sampler left and right in the audio mixer, until the next power-on unless you
+   save them. Loading takes a few seconds. Any key ends the card.
 
 If something is missing, the card says what.
 
@@ -42,7 +42,8 @@ so there it uses a second picture, with lines and letters two dots wide:
 
 Tested on an Ultimate 64 Elite II with firmware 3.16, at 64 MHz and with its
 speed set to 48 MHz; not on an Ultimate 64 or Elite that has 48 MHz as its
-maximum. The settings file has not been tried yet.
+maximum. The settings
+file was tried on the same machine.
 
 ## How it works
 
