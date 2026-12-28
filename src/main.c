@@ -230,12 +230,13 @@ static void clean_column(char n, char y0, char y1, char c)
 
 // --- Sound ----------------------------------------------------------------------
 
+// b: the burst, for its place between left and right; two channels for the four
 static void bang(char b, char volume)
 {
     if (!have_audio)
         return;
     char n = rnd() % BANGS;
-    uii_audio_channel_play(2 + b, PCM_AT + bang_at[n], bang_len[n], RATE + (rnd() & 63), volume,
+    uii_audio_channel_play(2 + (b & 1), PCM_AT + bang_at[n], bang_len[n], RATE + (rnd() & 63), volume,
                            (unsigned)burst[b].x / 96);
 }
 
@@ -325,12 +326,18 @@ __noinline static void bar(char n)
 // PAL has raster lines up to 311, NTSC up to 262
 __noinline static bool is_pal(void)
 {
+    // two whole frames, at any speed of the processor: the turbo may still be on
     char most = 0;
-    for (unsigned n = 0; n < 4000; n++)             // two frames and more
+    for (char n = 0; n < 3; n++)                    // (the first may have begun)
     {
-        char y = vic.raster;
-        if ((vic.ctrl1 & 0x80) && y == vic.raster && y > most)
-            most = y;
+        while (!(vic.ctrl1 & 0x80))
+            ;
+        while (vic.ctrl1 & 0x80)
+        {
+            char y = vic.raster;
+            if ((vic.ctrl1 & 0x80) && y > most)
+                most = y;
+        }
     }
     return most > 20;
 }
@@ -363,8 +370,12 @@ __noinline static bool reu_16mb(void)
     return now[0] == 0x5a && now[1] == 0xa5;
 }
 
-__noinline static bool load(void)
+// Output: LOADED, NO_FILE, or BAD_FILE: there is one, but it is short, of another
+// version, or not readable
+enum { LOADED, NO_FILE, BAD_FILE };
+__noinline static char load(void)
 {
+    char result = NO_FILE;
     static const char *const places[4] = {0, "/SD/idi8b/newyear2027", "/USB0/idi8b/newyear2027", "/USB1/idi8b/newyear2027"};
     for (char i = 0; i < 4; i++)
     {
@@ -375,6 +386,11 @@ __noinline static bool load(void)
             uii_open_file(0x01, (char *)"newyear.pcm");
             if (!UII_SUCCESS)
                 break;
+            result = BAD_FILE;
+            // the mark at the end may be there from the last time
+            for (char k = 0; k < 4; k++)
+                below[k] = 0;
+            stash((unsigned)below, PCM_AT + PCM_SIZE - 4, 4);
             unsigned long at = 0;
             char part = 0;
             bar(0);
@@ -394,10 +410,10 @@ __noinline static bool load(void)
             // with nothing loaded, at the first try after a restart
             fetch((unsigned)below, PCM_AT + PCM_SIZE - 4, 4);
             if (below[0] == 0x45 && below[1] == 0x4e && below[2] == 0x44 && below[3] == 0x21)
-                return true;
+                return LOADED;
         }
     }
-    return false;
+    return result;
 }
 
 #pragma code(code)
@@ -468,7 +484,7 @@ static void step(char b)
         {
             explode(b);
             flash = 20;
-            bang(b & 1, 34);
+            bang(b, 34);
             // now and then a second colour inside it
             char o = b ^ 1;
             if (burst[o].state == WAIT && (rnd() & 1))
@@ -510,7 +526,7 @@ static void step(char b)
                 if (dots && (u->t & 2))
                     continue;
                 spark(nx, ny, c, big);
-                if (nx >= 0 && nx < 382 * 64)
+                if (nx >= 0 && nx < 384 * 64)
                 {
                     char n = nx >> 7;
                     if (n < u->x0)
@@ -638,7 +654,8 @@ static void colours(char beat)
 // last one is taken away first; while that is not there, this one is left out.
 #define UCI ((volatile char *)0xdf1c)
 static char stuck;
-static void palette_send(void)
+// Takes the last answer away. Output: true = the next command can be sent
+static bool uci_ready(void)
 {
     char s = UCI[0];
     if (s & 0x30)
@@ -650,7 +667,7 @@ static void palette_send(void)
                 UCI[0] = 0x04;                      // give it up
                 stuck = 0;
             }
-            return;
+            return false;
         }
         for (char i = 0; i < 32 && (UCI[0] & 0x40); i++)
             s = UCI[3];
@@ -660,10 +677,16 @@ static void palette_send(void)
         s = UCI[0];
     }
     if (s & 0x35)
-        return;
+        return false;
     if (s & 0x08)
         UCI[0] = 0x08;
     stuck = 0;
+    return true;
+}
+static void palette_send(void)
+{
+    if (!uci_ready())
+        return;
     UCI[1] = 0x04;                                  // the control target
     UCI[1] = 0x52;                                  // set palette
     for (char i = 0; i < 48; i++)
@@ -925,10 +948,14 @@ __noinline static bool ready(void)
     char turbo_row = row;
     row = BAR_ROW - 2;
     put(1, 15, s"Loading the music and the picture...");
-    if (!load())
+    char loaded = load();
+    if (loaded != LOADED)
     {
         row = BAR_ROW + 2;
-        put(1, 10, s"newyear.pcm is not found.");
+        if (loaded == NO_FILE)
+            put(1, 10, s"newyear.pcm is not found.");
+        else
+            put(1, 10, s"newyear.pcm: wrong version or damaged.");
         row++;
         put(1, 7, s"Put it beside the program, or in");
         row++;
@@ -1021,22 +1048,39 @@ int main(void)
     in_step();
     palette_send();
     music_start();
+    bool keys = false;                              // not in the first two seconds
     do
     {
         show_frame();
         work();
+        if (second >= 2)
+            keys = true;
         cia1.pra = 0;                               // any key ends it
-    } while (cia1.prb == 0xff || second < 2);
+    } while (cia1.prb == 0xff || !keys);
     for (char i = 0; i < 5; i++)
         uii_audio_channel_stop(i);
-    for (char i = 0; i < 250 && (UCI[0] & 0x10); i++)
-        ;
-    UCI[0] = 0x02;
-    UCI[1] = 0x04;
-    UCI[1] = 0x54;                                  // the usual palette again
-    UCI[0] = 0x01;
+    // The usual palette again. The last one may still be on its way: a try in
+    // every frame, for two seconds or a little more (uci_ready() gives up a
+    // command that hangs after 100 of them)
+    for (char i = 0; i < 120; i++)
+    {
+        if (uci_ready())
+        {
+            UCI[1] = 0x04;
+            UCI[1] = 0x54;
+            UCI[0] = 0x01;
+            break;
+        }
+        while (vic.raster != 200)
+            ;
+        while (vic.raster == 200)
+            ;
+    }
     __asm
     {
+        lda #$00                                    // the turbo off
+        sta $d031
+        sta $d030
         lda #$37
         sta $01
         jmp $fce2
