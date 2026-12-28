@@ -1,5 +1,5 @@
 // Happy new year 2027: a greeting card for the Ultimate 64.
-// Utrecht by night with the idi8b logo, 384 x 256 without colour cells (Upic, by
+// A city by night with the idi8b logo, 384 x 256 without colour cells (Upic, by
 // Aleksi Eeben), fireworks that glow and fade by palette changes (firmware 3.15
 // and later), a scroller, and "Auld Lang Syne" from the REU through Ultimate
 // Audio. Written by Xander Mol with Claude, 2026.

@@ -16,7 +16,7 @@ logo = Image.open("assets/idi8b-logo.png").convert("RGBA"); logo = logo.resize((
 o.paste(logo, (X, 80), logo)
 for y, size, colour, text in ((320, 46, (16, 235, 235), "Happy new year 2027"), (390, 40, (235, 235, 16), "v1.0.0"),
                               (447, 26, (235, 235, 235), "A card for the Ultimate 64:"),
-                              (481, 26, (235, 235, 235), "Utrecht by night, with fireworks"),
+                              (481, 26, (235, 235, 235), "a city by night, with fireworks"),
                               (515, 26, (235, 235, 235), "and Auld Lang Syne"), (593, 24, GREEN, "github.com/xahmol/newyear2027")):
     d.text((X, y), text, font=ImageFont.truetype(FONT, size), fill=colour)
 o.save("screenshots/social-preview.png")

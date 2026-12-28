@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The video: title card, the card itself (every frame 4 x 4, in its real colours,
-with its sound), closing card. 1920 x 1080, 50 frames a second.
-Usage: edit.py RECORDING.raw OUT.mp4 [SECONDS of the card]   or: edit.py cards"""
+"""The video: title card, the card from the computer's start screen on (its checks and
+the loading bar, then the picture; every frame 4 x 4, in its real colours, with its
+sound), closing card. 1920 x 1080, 50 frames a second. Prints the chapters.
+Usage: edit.py RECORDING.raw OUT.mp4 [SECONDS from the picture on]   or: edit.py cards"""
 import os, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -58,15 +59,17 @@ def still(p, secs, out):
 parts = ["build/video/part%d.mp4" % i for i in range(3)]
 title, closing = cards(); jobs = [still(title, TITLE, parts[0]), still(closing, CLOSE, parts[2])]
 enc = encoder("480x270", parts[1], "scale=1920:1080:flags=neighbor")
-start = None; gone_black = False; want = round(seconds * 50); n = lost = 0
+start = checks = shown = None; black = False; want = 1 << 30; n = lost = 0
 for t, number, px, pal in frames(sys.argv[1]):
-    if start is None:
-        # the web address's white dots and the tower: the picture is there. Not the one
-        # that may be left from before: the text screen comes in between
-        there = (px[110:120, 50:200] == 5).sum() > 300 and (px[100:140, 275:300] == 3).sum() > 200
-        gone_black |= not there and (px[60:100] == 0).mean() > .99
-        if not (there and gone_black): continue
+    if start is None:                   # after the reset (black) BASIC's screen: blue in a light blue border
+        black |= not px.any()
+        if not black: continue
+        if (px[120:200, 60:320] == 6).mean() < .95 or (px[100:200, :24] == 14).mean() < .95: continue
         start, last = t, number - 1
+    if checks is None and (px[120:200] == 0).mean() > .5: checks = n
+    # the web address's white dots and the tower: the picture is there
+    if checks is not None and shown is None and (px[110:120, 50:200] == 5).sum() > 300 and (px[100:140, 275:300] == 3).sum() > 200:
+        shown = n; want = n + round(seconds * 50)
     gap = (number - last - 1) & 0xffff; lost += gap; last = number
     small = np.zeros((270, 480, 3), np.uint8); small[7:263, 48:432] = np.asarray(pal, np.uint8)[px[9:265]]
     l = min(1, (n + 1) / 25, max(0, (want - n) / 75))
@@ -75,6 +78,8 @@ for t, number, px, pal in frames(sys.argv[1]):
     if n >= want: break
 enc.stdin.close()
 for e in jobs + [enc]: assert e.wait() == 0
+assert shown is not None, "the picture did not come"
+print("after the title: start screen 0, checks %.1f, picture %.1f s; in the video + %.1f" % (checks / 50, shown / 50, TITLE))
 open("build/video/parts.txt", "w").write("".join("file part%d.mp4\n" % i for i in range(3)))
 subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-i", "build/video/parts.txt", "-c", "copy", silent], check=True)
 first, s, gone = sound(sys.argv[1]); at = round((start - first) * 47983); assert at >= 0; m = round(n / PAL_HZ * 47983)

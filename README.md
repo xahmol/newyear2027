@@ -3,12 +3,12 @@
 A new year's greeting card for the Ultimate 64 and the Commodore 64 Ultimate,
 by Xander Mol ([IDreamtIn8Bits.com](https://www.idreamtin8bits.com)).
 
-![Utrecht by night with fireworks](screenshots/card.png)
+![A city by night with fireworks](screenshots/card.png)
 
-Utrecht by night, with the Dom Tower and the canal houses, fireworks that glow
-and fade, a greeting that scrolls by, and "Auld Lang Syne" with a voice, an
-orchestra and bagpipes. The picture fills the whole screen, borders included:
-384 x 256 dots with any of 16 colours on every dot.
+A Dutch city by night, loosely inspired by Utrecht and not a true picture of it,
+with fireworks that glow and fade, a greeting that scrolls by, and "Auld Lang
+Syne" with a voice, an orchestra and bagpipes. The picture fills the whole screen,
+borders included: 384 x 256 dots with any of 16 colours on every dot.
 
 ## What you need
 
@@ -50,7 +50,7 @@ file was tried on the same machine.
 ## PAL and NTSC
 
 NTSC has fewer lines, so there the card has a picture of its own: 220 rows high in
-place of 256, with the logo and the Dom tower lower. The fireworks go as fast as on
+place of 256, with the logo and the church tower lower. The fireworks go as fast as on
 PAL and stay with the music; the text runs a little faster.
 
 ![The version for NTSC](screenshots/card-ntsc.png)

@@ -2,9 +2,9 @@ Hello, and a happy new year from Xander and idi8b!
 
 2026 was a busy year here. It ended with the biggest project of all: GeoUltra, which brings GEOS back to life on the Ultimate 64, with your USB stick as its disk drive. And since a few days it runs on the C128 too.
 
-Before that came UBoot64, the boot menu, rebuilt from the ground up. A demo with a MOD tune to find out what the Ultimate can do, and another one around a Heartbeat song. Mandelbrot fractals in more colours than a C64 should have. And BBC BASIC on a cartridge, so that your Commodore can pretend to be a Beeb.
+Before that came UBoot64, the boot menu, rebuilt from the ground up. A show with a MOD tune to find out what the Ultimate can do, and another one around a Heartbeat song. Mandelbrot fractals in more colours than a C64 should have. And BBC BASIC on a cartridge, so that your Commodore can pretend to be a Beeb.
 
-The C128 got VDC Maniac, to see how far its 80-column chip will go, and a first taste of the new DMBoot. The Oric got a new file manager and screen editor for the LOCI, and a demo of its own. And the Acorn Archimedes can play Ludo now.
+The C128 got VDC Maniac, to see how far its 80-column chip will go, and a first taste of the new DMBoot. The Oric got a new file manager and screen editor for the LOCI, and a show of its own. And the Acorn Archimedes can play Ludo now.
 
 I did not do this alone. Thank you, Gideon Zweijtzer, for the Ultimate itself: without it, most of this would not exist. Thank you, drmortalwombat, for the wonderful Oscar64 compiler. Scott Hutter and Francesco Sblendorio wrote the Ultimate library that ours grew from. Aleksi Eeben let me use the Heartbeat player, Ivo van Poorten opened the way to BBC BASIC, and Paul B. Murdaugh let me build on his Super Validate.
 
