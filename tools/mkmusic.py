@@ -182,7 +182,7 @@ def sample(key, name, data, vol):
     SMP.append((name, data, vol))
 
 
-TEXTS = iter(["happy new year 2027", "from idi8b", "", "auld lang syne (trad.)", "all sounds computed,", "none taken", "www.idreamtin8bits.com"])
+TEXTS = iter(["happy new year 2027", "from idi8b", "", "auld lang syne (trad.)", "sounds: see README", "", "www.idreamtin8bits.com"])
 SCORE = {                               # bass; the chord from low to high
     "F": ("F0", ["F1", "A1", "C2", "F2"]),
     "Csus": ("C1", ["G1", "Bb1", "C2", "E2"]),
