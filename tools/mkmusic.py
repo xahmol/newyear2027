@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compose assets/auldlang.mod: "Auld Lang Syne" (traditional melody) as a slow,
+"""Compose the card's music: "Auld Lang Syne" (traditional melody) as a slow,
 atmospheric four-channel ProTracker MOD. The piano, chimes and wind are
 computed here; the voice and the orchestra are recordings (below).
 
