@@ -6,6 +6,9 @@
 //
 // Every frame: Upic draws the picture with the CPU (256 lines), then about 55
 // lines are left for the scroller, the sparks and the colours (work()).
+// NTSC has 263 lines: there the card shows rows 36-255 of a picture of its own
+// (tools/picture.py), and about 42 lines are left. The fireworks and the music's
+// clock stand still in every sixth frame, so they go as fast as on PAL.
 #pragma region(main, 0x0880, 0x2f00, , , {code, data, bss, heap, stack})
 #pragma stacksize(256)
 #pragma heapsize(0)
@@ -15,6 +18,9 @@
 #pragma section(datalow, 0)
 #pragma region(low, 0x0200, 0x0800, , 1, {codelow, datalow, low})
 #pragma overlay(ovl_low, 1)
+// under the KERNAL, free above the picture's columns; main() clears it
+#pragma section(high, 0, , , bss)
+#pragma region(high, 0xff10, 0xfff8, , , {high})
 // what only runs at the start: the picture comes over it
 #pragma section(first, 0)
 #pragma section(firstdata, 0)
@@ -50,15 +56,22 @@ typedef struct
     unsigned tx[TAIL];              // the rocket's tail
     char ty[TAIL], tc[TAIL];
 } Burst;
+#pragma bss(high)
 static Burst burst[BURSTS];
+#pragma bss(bss)
 
 #pragma bss(low)
+static char pal[48];
 static int px[BURSTS][SPARKS], py[BURSTS][SPARKS], vx[BURSTS][SPARKS], vy[BURSTS][SPARKS];
 static __striped char *column[192];
 #pragma bss(bss)
 
-static char pal[48];
 static bool have_audio, slow;       // slow: 48 MHz, 3 of every 4 dots are shown
+static bool ntsc, even;            // even: NTSC at 48 MHz, see show_frame()
+static char first_row;              // the picture's first row that is shown
+static char first_line;             // two raster lines before it
+static unsigned last_line;          // the raster line after the picture
+static char late_clean;             // after so many lines no burst is cleaned up
 static unsigned long picture_at, strip_from;
 static char flash;
 static unsigned strip_at, strip_cols;
@@ -236,6 +249,120 @@ static void music_start(void)
 
 #pragma code(first)
 #pragma data(firstdata)
+
+// --- The checks' screen: a line for each, and a bar while the file loads ---------
+// In the style of UltimateDemo2026's hardware detection. The capitals and small
+// letters of the ROM's second character set; the usual palette.
+#define TEXT    ((char *)0x0400)
+#define COLOURS ((char *)0xd800)
+#define BAR_ROW 17
+#define CHUNK   0x40000UL                           // loaded in one go
+#define BAR     ((char)((PCM_SIZE + CHUNK - 1) / CHUNK))
+
+#pragma bss(firstbss)
+static char row;
+static volatile char old[2], now[2];                // reu_16mb()
+#pragma bss(bss)
+__noinline static void put(char x, char colour, const char *s)
+{
+    unsigned at = row * 40 + x;
+    for (char i = 0; s[i]; i++)
+    {
+        TEXT[at + i] = s[i];
+        COLOURS[at + i] = colour;
+    }
+}
+__noinline static void band(char r, char colour, char x, const char *s)
+{
+    // a line of the title: black letters on a colour
+    for (char i = 0; i < 40; i++)
+    {
+        TEXT[r * 40 + i] = 0xa0;
+        COLOURS[r * 40 + i] = colour;
+    }
+    for (char i = 0; s[i]; i++)
+        TEXT[r * 40 + x + i] = s[i] | 0x80;
+}
+__noinline static void checking(const char *name)
+{
+    put(2, 1, name);
+    put(13, 15, s":");
+}
+__noinline static void passed(const char *detail)
+{
+    put(15, 5, s"[ OK ]");
+    put(23, 3, detail);
+    row += 2;
+}
+__noinline static void failed(const char *detail, const char *hint)
+{
+    // the hint takes the free line below
+    put(15, 10, s"[Fail]");
+    put(23, 10, detail);
+    row++;
+    put(4, 7, hint);
+    row++;
+}
+__noinline static void wait_frames(char n)
+{
+    while (n--)
+    {
+        while (vic.raster != 200)
+            ;
+        while (vic.raster == 200)
+            ;
+    }
+}
+// The bar: n of its BAR parts are done
+__noinline static void bar(char n)
+{
+    for (char i = 0; i < BAR; i++)
+    {
+        TEXT[BAR_ROW * 40 + 1 + i] = 0xa0;
+        COLOURS[BAR_ROW * 40 + 1 + i] = i < n ? 5 : 11;
+    }
+}
+// PAL has raster lines up to 311, NTSC up to 262
+__noinline static bool is_pal(void)
+{
+    char most = 0;
+    for (unsigned n = 0; n < 4000; n++)             // two frames and more
+    {
+        char y = vic.raster;
+        if ((vic.ctrl1 & 0x80) && y == vic.raster && y > most)
+            most = y;
+    }
+    return most > 20;
+}
+// The REU's size: 16 MB has a byte of its own at 8 MB. Both bytes are put back.
+__noinline static void stash(unsigned from, unsigned long to, unsigned n)
+{
+    REU[2] = from;
+    REU[3] = from >> 8;
+    REU[4] = to;
+    REU[5] = to >> 8;
+    REU[6] = to >> 16;
+    REU[7] = n;
+    REU[8] = n >> 8;
+    REU[10] = 0;
+    REU[1] = 0x90;
+}
+__noinline static bool reu_16mb(void)
+{
+    fetch((unsigned)old, 0, 1);
+    fetch((unsigned)old + 1, 0x800000UL, 1);
+    now[0] = 0x5a;
+    stash((unsigned)now, 0, 1);
+    now[0] = 0xa5;
+    stash((unsigned)now, 0x800000UL, 1);
+    now[0] = 0;
+    fetch((unsigned)now, 0, 1);
+    fetch((unsigned)now + 1, 0x800000UL, 1);
+    stash((unsigned)old + 1, 0x800000UL, 1);
+    stash((unsigned)old, 0, 1);
+    return now[0] == 0x5a && now[1] == 0xa5;
+}
+
 __noinline static bool load(void)
 {
     static const char *const places[4] = {0, "/SD/idi8b/newyear2027", "/USB0/idi8b/newyear2027", "/USB1/idi8b/newyear2027"};
@@ -249,15 +376,18 @@ __noinline static bool load(void)
             if (!UII_SUCCESS)
                 break;
             unsigned long at = 0;
+            char part = 0;
+            bar(0);
             while (at < PCM_SIZE)
             {
                 unsigned long n = PCM_SIZE - at;
-                if (n > 0x40000UL)
-                    n = 0x40000UL;
+                if (n > CHUNK)
+                    n = CHUNK;
                 uii_load_reu_at(PCM_AT + at, n);
                 if (!UII_SUCCESS)
                     break;
                 at += n;
+                bar(++part);
             }
             uii_close_file();
             // an "OK" is not enough: seen on an Ultimate 64 (firmware 3.16)
@@ -334,7 +464,7 @@ static void step(char b)
         tail(u, c);
         u->y += u->vy;
         u->vy += 4;
-        if (u->vy > -50 || u->y < 20 * 64)
+        if (u->vy > -50 || u->y < (int)(first_row + 20) * 64)
         {
             explode(b);
             flash = 20;
@@ -544,7 +674,7 @@ static void palette_send(void)
 // --- The picture ----------------------------------------------------------------------
 
 // The start of the next raster line, caught by looking at the line's number, and
-// CIA 1's timer A at that moment. The timer counts 63 cycles, a raster line, so it
+// CIA 1's timer A at that moment. The timer counts 63 cycles (NTSC: 65), a raster line, so it
 // tells how late the line was caught: at 48 MHz the processor sees $D012 only every
 // second cycle, and a cycle late moves the whole picture 8 dots.
 static volatile char seen;
@@ -568,7 +698,7 @@ static void in_step(void)
     do
     {
         cia1.cra = 0;
-        cia1.ta = 62;
+        cia1.ta = ntsc ? 64 : 62;                   // a raster line's cycles, less one
         cia1.cra = 0x11;
         early = 0;
         late = 255;
@@ -601,7 +731,7 @@ __noinline static void show_frame(void)
         lda $d011
         bmi f1
         lda $d012
-        cmp #$17
+        cmp first_line
         bne f1
         jsr next_line
         lda in_time
@@ -614,7 +744,9 @@ __noinline static void show_frame(void)
         dex
         bne d1
     good:
-        ldy #$00
+        ldy first_row
+        lda even                                    // (not in the PAL loop: no time)
+        bne line2
     line:
         lda $d012
     lw:
@@ -627,19 +759,42 @@ __noinline static void show_frame(void)
         jsr uii_upic_code
         iny
         bne line
+        rts
+        // NTSC at 48 MHz: the same, with a wait of one cycle after each line. The
+        // processor sees $D012 every second cycle; without the wait it caught every
+        // other line of 65 cycles one cycle late, 8 dots to the side.
+    line2:
+        ldx cycle
+    d2:
+        dex
+        bne d2
+        lda $d012
+    lw2:
+        cmp $d012
+        beq lw2
+        lda #$80
+        ldx uii_upic_turbo
+        sta $d031
+        stx $d031
+        jsr uii_upic_code
+        iny
+        bne line2
     }
 }
 
 // --- The frame's work ----------------------------------------------------------------
 
-static unsigned second;
+#ifndef START                           // (the measuring versions can begin later)
+#define START 0
+#endif
+static unsigned second = START;
 static char part, beat;
 
 // lines since the picture's last one
 static unsigned lines(void)
 {
     unsigned y = vic.raster | ((vic.ctrl1 & 0x80) ? 256 : 0);
-    return y >= 281 ? y - 281 : y + 31;
+    return y >= last_line ? y - last_line : y + (ntsc ? 263 : 312) - last_line;
 }
 #ifndef TEST
 #define LATE(n) (lines() > (n))
@@ -649,7 +804,7 @@ static unsigned lines(void)
 
 #ifdef MEASURE                          // the latest line after each part, and frames over 52
 static volatile char latest[6], over;
-#define PART(n) { char q = lines(); if (q > latest[n]) latest[n] = q; if (n == 5 && q > 52 && over < 255) over++; }
+#define PART(n) { char q = lines(); if (q > latest[n]) latest[n] = q; if (n == 5 && q > (ntsc ? 39 : 52) && over < 255) over++; }
 #else
 #define PART(n)
 #endif
@@ -659,6 +814,13 @@ static void work(void)
     PART(0)
     scroller_step();
     PART(1)
+    static char sixth;
+    if (ntsc && ++sixth == 6)
+    {
+        sixth = 0;
+        palette_send();
+        return;
+    }
     beat++;
     if (++part >= 50)
     {
@@ -674,8 +836,14 @@ static void work(void)
     char busy = second < 12 ? 1 : second < 58 ? 2 : BURSTS;
     char pause = second < 12 ? 100 : second < 58 ? 60 : second < 81 ? 40 : second < 106 ? 8 : second < 118 ? 90 : 4;
     bool started = false;
-    for (char b = 0; b < BURSTS; b++)
+    static char turn;
+    if (even)                                       // too little time for four at once:
+        turn++;                                     // the last ones wait a frame, in turn
+    for (char k = 0; k < BURSTS; k++)
     {
+        if (even && LATE(25))
+            break;
+        char b = (turn + k) & (BURSTS - 1);
         if (burst[b].state != WAIT)
             step(b);
         else if (burst[b].wait)
@@ -692,47 +860,82 @@ static void work(void)
     PART(3)
     palette_send();
     PART(4)
-    if (!LATE(38))
+    if (!LATE(late_clean))
         clean();
     PART(5)
 }
 
 #pragma code(first)
 #pragma data(firstdata)
-__noinline static void message(const char *s)
-{
-    // on the text screen, before the picture
-    for (char i = 0; s[i]; i++)
-        ((char *)0x0400)[12 * 40 + i] = s[i];
-}
-
 // Everything that can go wrong, before the picture
 __noinline static bool ready(void)
 {
     vic.color_border = 0;
     vic.color_back = 0;
-    memset((char *)0x0400, 0x20, 1000);
-    memset((char *)0xd800, 15, 1000);
-    message(s"          one moment, please");
+    vic.memptr = 0x17;                              // capitals and small letters
+    memset(TEXT, 0x20, 1000);
+    memset(COLOURS, 15, 1000);
+    band(0, 5, 12, s"Happy New Year 2027");
+    band(1, 13, 8, s"idreamtin8bits.com, 2026");
+    row = 3;
+
+    checking(s"Picture");
+    ntsc = !is_pal();
+    first_row = ntsc ? NTSC_TOP : 0;                // row 0 would be on line 25, or 5 on NTSC
+    first_line = ntsc ? 39 : 23;
+    last_line = ntsc ? 261 : 281;
+    late_clean = ntsc ? 25 : 38;
+    passed(ntsc ? s"NTSC" : s"PAL");
+
+    checking(s"Ultimate");
     if (!uii_detect())
     {
-        message(s"  please switch the command interface on");
+        failed(s"not found", s"Switch the Command Interface on");
         return false;
     }
+    passed(s"Command Interface");
+
+    checking(s"Palette");
     uii_getpalette();
 #ifndef TEST                                        // (the emulator has no palette command)
     if (!UII_SUCCESS)
     {
-        message(s"  this card needs firmware 3.15 or later");
+        failed(s"older firmware", s"This card needs firmware 3.15 or later");
         return false;
     }
 #endif
-    have_audio = uii_audio_detect();
-    if (!load())
+    passed(s"can be changed");
+
+    checking(s"Memory");
+    if (!reu_16mb())
     {
-        message(s"  newyear.pcm or the 16 mb reu is missing");
+        failed(s"no 16 MB REU", s"Switch the REU on, REU size 16 MB");
         return false;
     }
+    passed(s"REU, 16 MB");
+
+    checking(s"Sound");
+    have_audio = uii_audio_detect();
+    if (have_audio)
+        passed(s"Ultimate Audio");
+    else                                            // the card goes on, silent
+        failed(s"none", s"Switch Map Ultimate Audio on");
+
+    checking(s"Turbo");                             // looked at after the loading
+    char turbo_row = row;
+    row = BAR_ROW - 2;
+    put(1, 15, s"Loading the music and the picture...");
+    if (!load())
+    {
+        row = BAR_ROW + 2;
+        put(1, 10, s"newyear.pcm is not found.");
+        row++;
+        put(1, 7, s"Put it beside the program, or in");
+        row++;
+        put(1, 7, s"/SD, /USB0 or /USB1 idi8b/newyear2027");
+        return false;
+    }
+    row = turbo_row;
     uii_turbo_fast();
 #ifndef TEST
 #ifdef FORCE48                          // an Ultimate 64 Elite, tried on an Elite II
@@ -747,10 +950,14 @@ __noinline static bool ready(void)
     if (path == UII_UPIC_NONE)
 #endif
     {
-        message(s"  please switch the turbo registers on");
+        failed(s"none", s"Switch the turbo registers on");
         return false;
     }
 #endif
+    passed(slow ? s"48 MHz" : s"64 MHz");
+    row = BAR_ROW + 2;
+    put(1, 1, s"Any key ends the card. Enjoy!");
+    wait_frames(have_audio ? 75 : 200);             // time to read it
     return true;
 }
 #pragma code(code)
@@ -763,7 +970,16 @@ __noinline static bool ready(void)
 int main(void)
 {
     if (!ready())
+    {
+        __asm                                       // BASIC goes on below the text
+        {
+            ldx #21
+            ldy #0
+            clc
+            jsr $fff0
+        }
         return 0;
+    }
     __asm
     {
         sei
@@ -778,9 +994,13 @@ int main(void)
         sta $fffb
         sta $ffff
     }
+    memset(burst, 0, sizeof(burst));
     picture_at = PCM_AT + (slow ? PICTURE48 : PICTURE);
+    if (ntsc)
+        picture_at = PCM_AT + (slow ? PICTURE48_NTSC : PICTURE_NTSC);
     strip_from = PCM_AT + (slow ? STRIP48 : STRIP);
     strip_cols = slow ? STRIP48_COLS : STRIP_COLS;
+    even = ntsc && slow;
     cycle = slow ? 9 : 12;                          // 5 cycles each: 47 or 63 with the ldx
     vic.ctrl1 = 0;
     for (char c = 0; c < 192; c++)

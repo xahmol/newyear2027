@@ -10,7 +10,8 @@ try:
     with Ultimate(HOST).video_stream(11002) as s: f = s.frames(int(sys.argv[1]))
 except Exception as e: print("stopping the stream:", e)
 a = np.array([np.frombuffer(b"".join(x), np.uint8).reshape(-1, 384) for x in f])
-rows = range(180, 218)                          # houses, quay: nothing moves there
+up = 36 if a.shape[1] < 260 else 0              # (NTSC shows the picture from row 36)
+rows = range(180 - up, 218 - up)                          # houses, quay: nothing moves there
 ref = {y: np.array([np.bincount(a[:, y, x], minlength=16).argmax() for x in range(384)]) for y in rows}
 kinds, bad = collections.Counter(), []
 for i, x in enumerate(a):

@@ -12,8 +12,8 @@ orchestra and bagpipes. The picture fills the whole screen, borders included:
 
 ## What you need
 
-- An Ultimate 64, Ultimate 64 Elite, Elite II or Commodore 64 Ultimate, PAL,
-  with firmware that can change the palette (Ultimate 64: 3.15 or later).
+- An Ultimate 64, Ultimate 64 Elite, Elite II or Commodore 64 Ultimate, PAL or
+  NTSC, with firmware that can change the palette (Ultimate 64: 3.15 or later).
 - These settings, which `newyear2027.cfg` makes: the REU at 16 MB, the Command
   Interface, "Map Ultimate Audio $DF20-DFFF" and the turbo registers on.
 
@@ -30,7 +30,9 @@ Ultimate 64's turbo.
    sampler left and right in the audio mixer, until the next power-on unless you
    save them. Loading takes a few seconds. Any key ends the card.
 
-If something is missing, the card says what.
+At the start the card checks what it needs, a line each: PAL or NTSC, the
+Command Interface, the palette, the REU, the sound and the turbo. What is missing is shown
+with the setting to change. A bar shows how far the loading is.
 
 ## 64 and 48 MHz
 
@@ -44,6 +46,17 @@ Tested on an Ultimate 64 Elite II with firmware 3.16, at 64 MHz and with its
 speed set to 48 MHz; not on an Ultimate 64 or Elite that has 48 MHz as its
 maximum. The settings
 file was tried on the same machine.
+
+## PAL and NTSC
+
+NTSC has fewer lines, so there the card has a picture of its own: 220 rows high in
+place of 256, with the logo and the Dom tower lower. The fireworks go as fast as on
+PAL and stay with the music; the text runs a little faster.
+
+![The version for NTSC](screenshots/card-ntsc.png)
+
+Tested on the same Elite II set to NTSC, at 64 MHz and with its speed set to 48 MHz;
+not on a machine sold as NTSC.
 
 ## How it works
 
